@@ -31,7 +31,7 @@ sudo pacman -S --needed yt-dlp ffmpeg wl-clipboard libnotify
 | Right click | Open the download folder |
 | Middle click | Cancel the current download |
 
-While a video downloads, the button shows how far along it is (for example `45%`), and the tooltip says whether it's on the video, the audio, or merging the two. When it finishes, the notification has **Open video** and **Show in folder** buttons.
+While a video downloads, the button shows how far along it is (for example `45%`), and the tooltip says whether it's on the video, the audio, or merging the two. When it finishes, the notification has **Open video** and **Show in folder** buttons. If the video is already in your download folder, it isn't downloaded again: the notification says **Already downloaded** and has the same buttons.
 
 Works with videos, reels and `fb.watch` links. **Stories aren't supported**, because yt-dlp can't download them.
 

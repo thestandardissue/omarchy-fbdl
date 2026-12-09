@@ -81,23 +81,31 @@ yt-dlp --no-playlist --merge-output-format mp4 \
   -o "$OUT/%(uploader,uploader_id,id)s - %(title).80B [%(id)s].%(ext)s" \
   --newline --progress \
   --progress-template 'download:FBDL_PROGRESS %(info.vcodec)s %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s' \
-  --print-to-file after_move:filepath "$PATHFILE" \
+  --print-to-file 'after_move:%(__real_download)s %(filepath)s' "$PATHFILE" \
   "$URL" 2>"$LOG" > >(report_progress) &
 PID=$!
 
 if wait "$PID"; then
-  FILE="$(tail -n1 "$PATHFILE")"
+  # The line is "<True|False> <path>": False means the video was already in
+  # the folder, so yt-dlp skipped the download.
+  LINE="$(tail -n1 "$PATHFILE")"
+  FILE="${LINE#* }"
   NAME="$(basename "$FILE")"
+  if [ "${LINE%% *}" = "False" ]; then
+    HEADLINE="Already downloaded"
+  else
+    HEADLINE="Facebook download complete"
+  fi
   if [ -f "$FILE" ] && command -v omarchy-notification-send >/dev/null; then
     # The file name comes from the video's title, so it goes after --with,
     # which hands it to the button's command as one plain argument.
-    omarchy-notification-send -u normal "Facebook download complete" "$NAME" \
+    omarchy-notification-send -u normal "$HEADLINE" "$NAME" \
       --action "Open video" xdg-open \
       --action "Show in folder" "$SCRIPT_DIR/show-in-folder" \
       --with "$FILE" ||
-      notify-send "Facebook download complete" "$NAME"
+      notify-send "$HEADLINE" "$NAME"
   else
-    notify-send "Facebook download complete" "$NAME"
+    notify-send "$HEADLINE" "$NAME"
   fi
 else
   ERR="$(grep -i 'error' "$LOG" | tail -n1)"

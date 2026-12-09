@@ -4,11 +4,18 @@
 #   url             defaults to the clipboard
 #   output-dir      defaults to ~/Downloads/facebook
 #   cookies-browser e.g. firefox, chromium; "none" or empty to skip
+#
+# While downloading it prints one line per progress change on stdout, which
+# the bar widget reads:
+#   progress <video|audio|file> <percent 0-100, or -1 if unknown>
+#   merging
 
 URL="${1:-$(wl-paste --no-newline 2>/dev/null)}"
 OUT="${2:-$HOME/Downloads/facebook}"
 BROWSER="${3:-none}"
 case "$OUT" in "~/"*) OUT="$HOME/${OUT#\~/}" ;; esac
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 
 URL="$(printf '%s' "$URL" | tr -d '[:space:]')"
 
@@ -32,6 +39,7 @@ mkdir -p "$OUT"
 notify-send -u low "Facebook download" "Starting download…"
 
 LOG="$(mktemp)"
+PATHFILE="$(mktemp)"
 PID=""
 
 # On cancel, stop yt-dlp as well, not just this script.
@@ -41,17 +49,56 @@ cancel() {
   exit 130
 }
 trap cancel TERM INT
-trap 'rm -f "$LOG"' EXIT
+trap 'rm -f "$LOG" "$PATHFILE"' EXIT
+
+# Turn yt-dlp's progress lines into the short ones described at the top.
+# Facebook sends video and audio as separate streams, downloaded one after
+# the other; an audio-only stream has vcodec "none".
+report_progress() {
+  local tag vcodec done total stage pct last=""
+  while IFS=' ' read -r tag vcodec done total; do
+    case "$tag" in
+      FBDL_PROGRESS)
+        case "$vcodec" in none) stage=audio ;; NA | "") stage=file ;; *) stage=video ;; esac
+        if [[ $done =~ ^[0-9]+$ && $total =~ ^[0-9]+$ && $total -gt 0 ]]; then
+          pct=$((done * 100 / total))
+          ((pct > 100)) && pct=100
+        else
+          pct=-1
+        fi
+        if [ "$stage $pct" != "$last" ]; then
+          printf 'progress %s %s\n' "$stage" "$pct"
+          last="$stage $pct"
+        fi
+        ;;
+      "[Merger]") printf 'merging\n' ;;
+    esac
+  done
+}
 
 yt-dlp --no-playlist --merge-output-format mp4 \
   -f 'bv*+ba/b' "${COOKIES[@]}" \
   -o "$OUT/%(uploader,uploader_id,id)s - %(title).80B [%(id)s].%(ext)s" \
-  --print after_move:filepath "$URL" >"$LOG" 2>&1 &
+  --newline --progress \
+  --progress-template 'download:FBDL_PROGRESS %(info.vcodec)s %(progress.downloaded_bytes)s %(progress.total_bytes,progress.total_bytes_estimate)s' \
+  --print-to-file after_move:filepath "$PATHFILE" \
+  "$URL" 2>"$LOG" > >(report_progress) &
 PID=$!
 
 if wait "$PID"; then
-  FILE="$(tail -n1 "$LOG")"
-  notify-send "Facebook download complete" "$(basename "$FILE")"
+  FILE="$(tail -n1 "$PATHFILE")"
+  NAME="$(basename "$FILE")"
+  if [ -f "$FILE" ] && command -v omarchy-notification-send >/dev/null; then
+    # The file name comes from the video's title, so it goes after --with,
+    # which hands it to the button's command as one plain argument.
+    omarchy-notification-send -u normal "Facebook download complete" "$NAME" \
+      --action "Open video" xdg-open \
+      --action "Show in folder" "$SCRIPT_DIR/show-in-folder" \
+      --with "$FILE" ||
+      notify-send "Facebook download complete" "$NAME"
+  else
+    notify-send "Facebook download complete" "$NAME"
+  fi
 else
   ERR="$(grep -i 'error' "$LOG" | tail -n1)"
   notify-send -u critical "Facebook download failed" "${ERR:-See yt-dlp output}. Private videos need the cookies setting."

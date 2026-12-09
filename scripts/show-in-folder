@@ -1,0 +1,17 @@
+#!/bin/bash
+# show-in-folder <file> - open the folder holding a downloaded video.
+# Asks the file manager to select the file (org.freedesktop.FileManager1),
+# and falls back to opening the folder.
+
+FILE="$1"
+[ -n "$FILE" ] || exit 1
+DIR="$(dirname -- "$FILE")"
+
+if [ -e "$FILE" ] && command -v busctl >/dev/null &&
+  URI="$(python3 -c 'import pathlib,sys; print(pathlib.Path(sys.argv[1]).resolve().as_uri())' "$FILE" 2>/dev/null)" &&
+  busctl --user --timeout=3 call org.freedesktop.FileManager1 /org/freedesktop/FileManager1 \
+    org.freedesktop.FileManager1 ShowItems ass 1 "$URI" "" >/dev/null 2>&1; then
+  exit 0
+fi
+
+exec xdg-open "$DIR"

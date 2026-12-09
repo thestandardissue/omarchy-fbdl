@@ -31,6 +31,8 @@ sudo pacman -S --needed yt-dlp ffmpeg wl-clipboard libnotify
 | Right click | Open the download folder |
 | Middle click | Cancel the current download |
 
+While a video downloads, the button shows how far along it is (for example `45%`), and the tooltip says whether it's on the video, the audio, or merging the two. When it finishes, the notification has **Open video** and **Show in folder** buttons.
+
 Works with videos, reels and `fb.watch` links. **Stories aren't supported**, because yt-dlp can't download them.
 
 ## Settings
@@ -56,7 +58,7 @@ The URL defaults to your clipboard.
 
 ## What it runs
 
-Plugins run unsandboxed with your user's permissions. This one only runs `scripts/fbdl`, which runs `yt-dlp`, `wl-paste` and `notify-send`, plus `xdg-open` to open the download folder. It doesn't need root, run in the background or connect anywhere except the video link you give it. If you turn on the cookies setting, yt-dlp reads your Facebook login cookies from the browser you choose.
+Plugins run unsandboxed with your user's permissions. This one only runs `scripts/fbdl`, which runs `yt-dlp`, `wl-paste`, `notify-send` and `omarchy-notification-send`, plus `xdg-open` to open the video or the download folder. The notification's **Show in folder** button runs `scripts/show-in-folder`, which asks your file manager over D-Bus to show the file, or opens the folder if that isn't available. It doesn't need root, run in the background or connect anywhere except the video link you give it. If you turn on the cookies setting, yt-dlp reads your Facebook login cookies from the browser you choose.
 
 ## Uninstall
 
